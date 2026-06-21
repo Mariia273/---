@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#13131D">
+    <title>Домашняя Барная Карта</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #13131D; --card: #1E1E2E; --input: #2A2A3E;
+            --text: #EEEEFF; --dim: #888899; --dimmer: #555577;
+            --accent: #FFD700; --border: #333355;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh; -webkit-tap-highlight-color: transparent;
+        }
+        .header {
+            background: #1A1A2E; padding: 12px 20px;
+            position: sticky; top: 0; z-index: 100;
+            border-bottom: 1px solid var(--border);
+        }
+        .header-top {
+            display: flex; align-items: center;
+            justify-content: space-between; flex-wrap: wrap; gap: 8px;
+        }
+        .header h1 { font-size: 1.3em; color: var(--accent); }
+        .header .count { font-size: 0.75em; color: var(--dim); }
+        .header-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+        .btn {
+            background: var(--input); color: var(--text); border: none;
+            padding: 7px 12px; border-radius: 8px; cursor: pointer;
+            font-size: 0.82em; transition: all 0.2s;
+        }
+        .btn:hover { background: #3A3A5E; }
+        .btn:active { transform: scale(0.97); }
+        .btn-accent { background: linear-gradient(135deg, #FFD700, #FF8C00); color: #000; font-weight: 600; }
+        .btn-sub { background: #2E4E2E; color: #90EE90; }
+        .btn-sub:hover { background: #3A6E3A; }
+        .filters {
+            background: #16162A; padding: 8px 20px;
+            display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+        .filter-group { display: flex; align-items: center; gap: 4px; }
+        .filter-group label { font-size: 0.75em; color: var(--dim); }
+        select, .search-input {
+            background: var(--input); color: var(--text);
+            border: 1px solid var(--border); padding: 5px 8px;
+            border-radius: 6px; font-size: 0.82em; outline: none;
+        }
+        select:focus, .search-input:focus { border-color: var(--accent); }
+        .search-input { width: 160px; }
+        .section-header { padding: 18px 20px 6px; display: flex; align-items: baseline; gap: 8px; }
+        .section-header h2 { font-size: 1.1em; color: var(--accent); }
+        .section-header .sc { font-size: 0.8em; color: var(--dim); }
+        .section-line { height: 1px; background: var(--border); margin: 0 20px 8px; }
+        .cards-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+            gap: 10px; padding: 0 20px 20px;
+        }
+        @media (max-width: 700px) { .cards-grid { grid-template-columns: 1fr; padding: 0 10px 15px; } }
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.2s;
+        }
+        .card:hover { border-color: #7777AA; transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.3); }
+        .card-bar { height: 4px; }
+        .card-body { padding: 12px 14px; }
+        .card-top { display: flex; align-items: center; gap: 10px; }
+        .card-emoji { font-size: 1.8em; line-height: 1; }
+        .card-info { flex: 1; }
+        .card-name { font-size: 0.95em; font-weight: 700; margin-bottom: 2px; }
+        .card-meta { display: flex; align-items: center; gap: 5px; font-size: 0.7em; }
+        .card-cat { color: var(--dim); }
+        .str-badge { font-weight: 600; }
+        .card-ing { margin-top: 6px; font-size: 0.68em; color: var(--dimmer); line-height: 1.3; }
+        .extra-star { color: var(--accent); }
+        /* Modal */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.75); z-index: 200;
+            justify-content: center; align-items: flex-start;
+            padding: 15px; overflow-y: auto;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: var(--bg); border: 1px solid var(--border);
+            border-radius: 14px; max-width: 620px; width: 100%;
+            margin: 15px auto; overflow: hidden;
+        }
+        .modal-bar { height: 6px; }
+        .modal-content { padding: 20px; }
+        .modal-illust { text-align: center; margin: 0 0 12px; }
+        .modal-circle {
+            width: 110px; height: 110px; border-radius: 50%;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 2.8em; position: relative;
+        }
+        .modal-circle::after {
+            content: ''; position: absolute; width: 82px; height: 82px;
+            border-radius: 50%; background: var(--bg); border: 2px solid currentColor;
+        }
+        .modal-circle .ei { position: relative; z-index: 1; }
+        .modal h2 { text-align: center; font-size: 1.4em; margin-bottom: 6px; }
+        .modal-badges { text-align: center; margin-bottom: 14px; display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.78em; font-weight: 600; }
+        .badge-cat { background: #2A2A4E; color: var(--text); }
+        .badge-extra { background: #2E2E1A; color: var(--accent); }
+        .sec-title { font-size: 0.95em; font-weight: 700; color: #AAAACC; margin: 14px 0 6px; }
+        .ing-list { background: #1A1A2E; border-radius: 8px; padding: 10px 14px; }
+        .ing-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; gap: 8px; }
+        .ing-name { font-size: 0.85em; color: #CCCCEE; flex: 1; }
+        .ing-amount { font-size: 0.85em; font-weight: 700; white-space: nowrap; }
+        .ing-sub-btn {
+            background: #2E4E2E; color: #90EE90; border: none;
+            padding: 2px 8px; border-radius: 4px; cursor: pointer;
+            font-size: 0.7em; white-space: nowrap;
+        }
+        .ing-sub-btn:hover { background: #3A6E3A; }
+        .prep-block {
+            background: #1A1A2E; border-radius: 8px; padding: 12px 14px;
+            font-size: 0.85em; color: #CCCCDD; white-space: pre-line; line-height: 1.5;
+        }
+        .tip-block {
+            background: #2E2E1A; border-radius: 8px; padding: 10px 14px;
+            font-size: 0.85em; color: var(--accent); font-style: italic;
+        }
+        .modal-close {
+            display: block; margin: 16px auto 0; background: var(--input);
+            color: var(--text); border: none; padding: 8px 28px;
+            border-radius: 8px; font-size: 0.95em; cursor: pointer;
+        }
+        .modal-close:hover { background: #FF5555; color: #FFF; }
+        /* Substitute modal */
+        .sub-search-box {
+            display: flex; gap: 8px; margin-bottom: 16px;
+        }
+        .sub-search-box input {
+            flex: 1; background: var(--input); color: var(--text);
+            border: 1px solid var(--border); padding: 10px 14px;
+            border-radius: 8px; font-size: 1em; outline: none;
+        }
+        .sub-search-box input:focus { border-color: #90EE90; }
+        .sub-search-box button {
+            background: #2E4E2E; color: #90EE90; border: none;
+            padding: 10px 20px; border-radius: 8px; cursor: pointer;
+            font-size: 0.95em; font-weight: 600;
+        }
+        .sub-search-box button:hover { background: #3A6E3A; }
+        .sub-result { margin-top: 12px; }
+        .sub-card {
+            background: #1A2E1A; border: 1px solid #2E4E2E;
+            border-radius: 8px; padding: 10px 14px; margin-bottom: 8px;
+        }
+        .sub-card .sub-name { font-weight: 700; color: #90EE90; font-size: 0.95em; }
+        .sub-card .sub-note { color: #AACCAA; font-size: 0.82em; margin-top: 3px; }
+        .sub-tip {
+            background: #2E2E1A; border-radius: 8px; padding: 10px 14px;
+            font-size: 0.85em; color: var(--accent); font-style: italic;
+            margin-top: 10px;
+        }
+        .sub-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+        .sub-tag {
+            background: #1A2E1A; color: #90EE90; border: 1px solid #2E4E2E;
+            padding: 4px 10px; border-radius: 15px; font-size: 0.78em;
+            cursor: pointer;
+        }
+        .sub-tag:hover { background: #2E4E2E; }
+        .qr-content { text-align: center; padding: 25px; }
+        .qr-content img { max-width: 230px; margin: 12px 0; border-radius: 8px; }
+        .qr-url {
+            background: var(--input); padding: 8px 14px; border-radius: 8px;
+            font-family: monospace; font-size: 0.95em; word-break: break-all;
+            margin: 8px 0; cursor: pointer; user-select: all;
+        }
+        .qr-url:hover { background: #3A3A5E; }
+        .inv-group-title { font-size: 0.95em; font-weight: 700; color: #AAAACC; margin: 14px 0 5px; }
+        .inv-list { background: #1A1A2E; border-radius: 8px; padding: 8px 12px; }
+        .inv-row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 0.82em; }
+        .inv-name { color: #CCCCEE; }
+        .inv-cnt { color: var(--dim); }
+        .inv-cnt.hot { color: #FF9800; }
+        .inv-cnt.warm { color: #FFC107; }
+        .budget-tip {
+            background: #2E2E1A; border-radius: 8px; padding: 12px;
+            font-size: 0.82em; color: var(--accent); line-height: 1.5; margin-top: 14px;
+        }
+        .empty-state { text-align: center; padding: 50px 20px; color: var(--dimmer); font-size: 1.1em; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-top">
+        <div>
+            <h1>🍸 Домашняя Барная Карта</h1>
+            <span class="count" id="totalCount"></span>
+        </div>
+        <div class="header-buttons">
+            <button class="btn btn-sub" onclick="showSubstitute()">🔄 Заменить</button>
+            <button class="btn" onclick="showQR()">📲 QR</button>
+            <button class="btn" onclick="showInventory()">📦 Бар</button>
+            <button class="btn" onclick="randomCocktail()">🎲</button>
+            <button class="btn" onclick="shareLink()">🔗</button>
+        </div>
+    </div>
+</div>
+
+<div class="filters">
+    <div class="filter-group">
+        <label>🔍</label>
+        <input type="text" class="search-input" id="searchInput" placeholder="Поиск..." oninput="render()">
+    </div>
+    <div class="filter-group">
+        <label>Раздел:</label>
+        <select id="sectionFilter" onchange="render()">
+            <option value="all">Все</option>
+            <option value="main">Основная</option>
+            <option value="extra">Расширенная ⭐</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label>Категория:</label>
+        <select id="categoryFilter" onchange="render()"></select>
+    </div>
+    <div class="filter-group">
+        <label>Крепость:</label>
+        <select id="strengthFilter" onchange="render()"></select>
+    </div>
+</div>
+
+<div id="content"></div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+    <div class="modal" id="modalBody" onclick="event.stopPropagation()">
+        <div class="modal-bar" id="modalBar"></div>
+        <div class="modal-content" id="modalContent"></div>
+    </div>
+</div>
+
+<script>
+let cocktails = [], ingredients = {}, substitutes = {};
+
+const CATS = ["Все","Классика","Тропические","Свежие","Лонг-дринки","Мультиалкогольные","Авторские","С ликёрами","Фруктовые","Травяные","Десертные","Безалкогольные"];
+const STRS = ["Все","Без алкоголя","Лёгкий","Средний","Крепкий","Очень крепкий"];
+const SCOL = {"Без алкоголя":"#4CAF50","Лёгкий":"#8BC34A","Средний":"#FFC107","Крепкий":"#FF9800","Очень крепкий":"#F44336"};
+
+async function init() {
+    const [cR,iR,sR] = await Promise.all([
+        fetch("/api/cocktails"), fetch("/api/ingredients"), fetch("/api/substitutes")
+    ]);
+    cocktails = await cR.json();
+    ingredients = await iR.json();
+    substitutes = await sR.json();
+
+    const cs = document.getElementById("categoryFilter");
+    CATS.forEach(c => { const o = document.createElement("option"); o.value=c; o.textContent=c; cs.appendChild(o); });
+    const ss = document.getElementById("strengthFilter");
+    STRS.forEach(s => { const o = document.createElement("option"); o.value=s; o.textContent=s; ss.appendChild(o); });
+
+    const mc = cocktails.filter(c=>c.section==="main").length;
+    const ec = cocktails.filter(c=>c.section==="extra").length;
+    document.getElementById("totalCount").textContent = `${cocktails.length} коктейлей (${mc}+${ec}) • ${Object.keys(substitutes).length} замен`;
+    render();
+}
+
+function getFiltered() {
+    let r = [...cocktails];
+    const sec = document.getElementById("sectionFilter").value;
+    const cat = document.getElementById("categoryFilter").value;
+    const str = document.getElementById("strengthFilter").value;
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    if (sec!=="all") r = r.filter(c=>c.section===sec);
+    if (cat!=="Все") r = r.filter(c=>c.category===cat);
+    if (str!=="Все") r = r.filter(c=>c.strength===str);
+    if (q) r = r.filter(c=>c.name.toLowerCase().includes(q)||c.category.toLowerCase().includes(q)||c.ingredients.some(i=>i[0].toLowerCase().includes(q)));
+    return r;
+}
+
+function render() {
+    const ct = document.getElementById("content");
+    const f = getFiltered();
+    if (!f.length) { ct.innerHTML='<div class="empty-state">😕 Ничего не найдено</div>'; return; }
+    const ml = f.filter(c=>c.section==="main"), el = f.filter(c=>c.section==="extra");
+    let h = "";
+    if (ml.length) h += renderSec("🍸 Основная Барная Карта","4 алкоголя + Куантро",ml);
+    if (el.length) h += renderSec("⭐ Расширенная Карта","Ликёры, ягоды, травы, кофе",el);
+    ct.innerHTML = h;
+}
+
+function renderSec(title,sub,list) {
+    let h = `<div class="section-header"><h2>${title}</h2><span class="sc">(${list.length})</span><span class="sc" style="font-style:italic">${sub}</span></div><div class="section-line"></div><div class="cards-grid">`;
+    list.forEach(c => {
+        const sc = SCOL[c.strength]||"#888";
+        let si = c.ingredients.filter(i=>i[0]!=="Лёд").map(i=>i[0]).join(", ");
+        if (si.length>55) si=si.slice(0,52)+"...";
+        const star = c.section==="extra"?' <span class="extra-star">⭐</span>':'';
+        h += `<div class="card" onclick='showDetail(${JSON.stringify(c).replace(/'/g,"&#39;")})'>
+            <div class="card-bar" style="background:${c.color}"></div>
+            <div class="card-body"><div class="card-top">
+                <div class="card-emoji">${c.emoji}</div>
+                <div class="card-info">
+                    <div class="card-name">${c.name}${star}</div>
+                    <div class="card-meta"><span class="card-cat">${c.category}</span><span>•</span><span class="str-badge" style="color:${sc}">${c.strength}</span></div>
+                </div>
+            </div><div class="card-ing">📋 ${si}</div></div></div>`;
+    });
+    return h+"</div>";
+}
+
+function showDetail(c) {
+    document.getElementById("modalBar").style.background = c.color;
+    const sc = SCOL[c.strength]||"#888";
+    let ih = c.ingredients.map(([n,a]) => {
+        let em="•";
+        for (const g of Object.values(ingredients)) { if(g[n]){em=g[n];break;} }
+        const hasSub = substitutes[n];
+        const subBtn = hasSub ? `<button class="ing-sub-btn" onclick="event.stopPropagation();showSubstituteFor('${n.replace(/'/g,"\\'")}')">🔄</button>` : '';
+        return `<div class="ing-row"><span class="ing-name">${em} ${n}</span>${subBtn}<span class="ing-amount" style="color:${c.color}">${a}</span></div>`;
+    }).join("");
+    const eb = c.section==="extra"?'<span class="badge badge-extra">⭐ Бонус</span>':'';
+    document.getElementById("modalContent").innerHTML = `
+        <div class="modal-illust"><div class="modal-circle" style="background:${c.color};color:${c.color}"><span class="ei" style="font-size:1em">${c.emoji}</span></div></div>
+        <h2>${c.name}</h2>
+        <div class="modal-badges"><span class="badge badge-cat">${c.category}</span><span class="badge" style="background:${sc};color:#FFF">${c.strength}</span>${eb}</div>
+        <div class="sec-title">🧪 Ингредиенты <span style="font-size:0.7em;color:#90EE90;font-weight:normal">(🔄 = есть замена)</span></div>
+        <div class="ing-list">${ih}</div>
+        <div class="sec-title">📝 Приготовление</div>
+        <div class="prep-block">${c.preparation}</div>
+        ${c.tip?`<div class="sec-title">💡 Совет</div><div class="tip-block">${c.tip}</div>`:''}
+        <button class="modal-close" onclick="closeModal()">✕ Закрыть</button>`;
+    document.getElementById("modalOverlay").classList.add("active");
+    document.body.style.overflow="hidden";
+}
+
+function showSubstitute(prefill) {
+    document.getElementById("modalBar").style.background = "#2E4E2E";
+    const tags = Object.keys(substitutes).map(n =>
+        `<span class="sub-tag" onclick="searchSub('${n.replace(/'/g,"\\'")}')">${n}</span>`
+    ).join("");
+    const val = prefill ? `value="${prefill}"` : '';
+    document.getElementById("modalContent").innerHTML = `
+        <h2>🔄 Замена ингредиентов</h2>
+        <p style="text-align:center;color:var(--dim);margin:6px 0 14px;font-size:0.85em">Введите ингредиент — узнайте, чем его заменить</p>
+        <div class="sub-search-box">
+            <input type="text" id="subInput" placeholder="Например: лайм, виски, мята..." ${val} onkeypress="if(event.key==='Enter')searchSubInput()">
+            <button onclick="searchSubInput()">Найти</button>
+        </div>
+        <div id="subResult"></div>
+        <div class="sec-title" style="margin-top:16px">Все доступные замены:</div>
+        <div class="sub-tags">${tags}</div>
+        <button class="modal-close" onclick="closeModal()">✕ Закрыть</button>`;
+    document.getElementById("modalOverlay").classList.add("active");
+    document.body.style.overflow="hidden";
+    if (prefill) setTimeout(()=>searchSub(prefill), 100);
+}
+
+function showSubstituteFor(name) {
+    showSubstitute(name);
+}
+
+function searchSubInput() {
+    const v = document.getElementById("subInput").value.trim();
+    if (v) searchSub(v);
+}
+
+async function searchSub(query) {
+    document.getElementById("subInput").value = query;
+    const res = await fetch(`/api/substitute/${encodeURIComponent(query)}`);
+    const data = await res.json();
+    const rd = document.getElementById("subResult");
+
+    if (data.found) {
+        let h = `<div class="sec-title" style="color:#90EE90">✅ ${data.ingredient}</div>`;
+        data.data.replacements.forEach(r => {
+            h += `<div class="sub-card"><div class="sub-name">→ ${r.name}</div><div class="sub-note">${r.note}</div></div>`;
+        });
+        if (data.data.tip) {
+            h += `<div class="sub-tip">💡 ${data.data.tip}</div>`;
+        }
+        rd.innerHTML = h;
+    } else {
+        let h = `<div class="sec-title" style="color:#FF6B6B">❌ ${data.message}</div>`;
+        if (data.suggestions && data.suggestions.length) {
+            h += `<p style="color:var(--dim);font-size:0.85em;margin:8px 0">Возможно, вы имели в виду:</p>`;
+            data.suggestions.forEach(s => {
+                h += `<span class="sub-tag" onclick="searchSub('${s.replace(/'/g,"\\'")}')">${s}</span> `;
+            });
+        }
+        rd.innerHTML = h;
+    }
+}
+
+function randomCocktail() { showDetail(cocktails[Math.floor(Math.random()*cocktails.length)]); }
+
+async function showQR() {
+    const r = await fetch("/api/qr"); const d = await r.json();
+    document.getElementById("modalBar").style.background="#FFD700";
+    document.getElementById("modalContent").innerHTML=`<div class="qr-content"><h2>📲 Поделиться</h2><p style="color:var(--dim);margin:8px 0;font-size:0.85em">Сканируйте QR камерой (одна Wi-Fi сеть)</p><img src="${d.qr}" alt="QR"><div class="qr-url" onclick="navigator.clipboard.writeText('${d.url}').then(()=>alert('✅ Скопировано!'))">${d.url}</div><p style="font-size:0.75em;color:var(--dim)">Нажмите на ссылку для копирования</p><button class="modal-close" onclick="closeModal()">✕</button></div>`;
+    document.getElementById("modalOverlay").classList.add("active"); document.body.style.overflow="hidden";
+}
+
+async function shareLink() {
+    const u=window.location.href;
+    if(navigator.share){try{await navigator.share({title:"🍸 Барная Карта",text:"42 коктейля!",url:u})}catch(e){}}
+    else{navigator.clipboard.writeText(u).then(()=>alert("✅ Ссылка скопирована!\n"+u))}
+}
+
+function showInventory() {
+    document.getElementById("modalBar").style.background="#FFD700";
+    const GN={"alcohol_base":"🥃 Базовый алкоголь","liqueurs":"🍹 Ликёры","juices":"🧃 Соки","syrups":"🍯 Сиропы","fruits_herbs":"🍋 Фрукты и травы","sodas_mixers":"🥤 Миксеры","other":"🧂 Прочее"};
+    let h='<h2>📦 Что нужно купить</h2><p style="text-align:center;color:var(--dim);margin:6px 0 14px;font-size:0.85em">Полный список для всех коктейлей</p>';
+    let t=0;
+    for(const[k,l]of Object.entries(GN)){if(!ingredients[k])continue;h+=`<div class="inv-group-title">${l}</div><div class="inv-list">`;
+    for(const[n,em]of Object.entries(ingredients[k])){t++;const cnt=cocktails.reduce((a,c)=>a+(c.ingredients.some(i=>i[0]===n)?1:0),0);
+    let cc="";if(cnt>=8)cc="hot";else if(cnt>=4)cc="warm";
+    const hasSub=substitutes[n]?` <span style="color:#90EE90;font-size:0.75em;cursor:pointer" onclick="event.stopPropagation();showSubstituteFor('${n.replace(/'/g,"\\'")}')">🔄</span>`:'';
+    h+=`<div class="inv-row"><span class="inv-name">${em} ${n}${hasSub}</span><span class="inv-cnt ${cc}">→ ${cnt}</span></div>`;}h+="</div>";}
+    h+=`<p style="text-align:center;margin-top:14px;color:var(--accent);font-weight:600">📊 ${t} позиций</p>`;
+    h+=`<div class="budget-tip">💡 <b>Совет:</b><br>• 4 базовых алкоголя + Куантро = 27 коктейлей<br>• + Калуа и Амаретто = +8 коктейлей<br>• Абсент и Бейлиз для продвинутых = +3</div>`;
+    h+='<button class="modal-close" onclick="closeModal()">✕</button>';
+    document.getElementById("modalContent").innerHTML=h;
+    document.getElementById("modalOverlay").classList.add("active");document.body.style.overflow="hidden";
+}
+
+function closeModal(e) {
+    if(e&&e.target!==document.getElementById("modalOverlay"))return;
+    document.getElementById("modalOverlay").classList.remove("active");document.body.style.overflow="";
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal()});
+init();
+</script>
+</body>
+</html>
